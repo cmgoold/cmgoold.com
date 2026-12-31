@@ -1,4 +1,40 @@
 @font-face {
+    font-family: "valkyrie-b";
+    font-style: normal;
+    font-weight: normal;
+    font-stretch: normal;
+    font-display: auto;
+    src: url("fonts/prod/valkyrie_b_regular.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "valkyrie-b-caps";
+    font-weight: normal;
+    font-stretch: normal;
+    font-display: auto;
+    src: url("fonts/prod/valkyrie_b_caps_regular.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "valkyrie-b";
+    font-style: normal;
+    font-weight: 600;
+    font-stretch: normal;
+    font-display: auto;
+    src: url("fonts/prod/valkyrie_b_bold.woff2");
+}
+
+@font-face {
+    font-family: "valkyrie-b";
+    font-style: italic;
+    font-weight: normal;
+    font-stretch: normal;
+    font-display: auto;
+    src: url("fonts/prod/valkyrie_b_italic.woff2");
+}
+
+
+@font-face {
     font-family: "equity-b";
     font-style: normal;
     font-weight: normal;
@@ -68,6 +104,23 @@
     src: url("fonts/prod/concourse_3_caps_regular.woff2");
 }
 
+@font-face {
+    font-family: "paper-mono";
+    font-weight: normal;
+    font-stretch: normal;
+    font-display: auto;
+    src: url("fonts/prod/PaperMono-Regular.woff2");
+}
+
+@font-face {
+    font-family: "paper-mono";
+    font-style: normal;
+    font-weight: 600;
+    font-stretch: normal;
+    font-display: auto;
+    src: url("fonts/prod/PaperMono-Bold.woff2");
+}
+
 :root {
     --dark-gray-color: #656466; 
     --light-gray-color: #e7e9e7;
@@ -75,9 +128,9 @@
     --visited-link-color: #646093;
     --hover-link-color: var(--inline-code-background);
     --font-sans-serif:  "concourse-3", -apple-system, BlinkMacSystemFont, "segoe ui", roboto, "helvetica neue", "helvetica", arial, sans-serif; /* "Lato", sans-serif; */
-    --font-serif: "equity-b", "Apple Garamond", "Iowan Old Style", Baskerville, "Times New Roman", "Droid Serif", Times, "Source Serif Pro", serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
-    --font-monospace: Menlo, Consolas, Monaco, Liberation Mono, Lucida Console, monospace;
-    --font-serif-caps: "equity-b-caps";
+    --font-serif: "valkyrie-b", "equity-b", "Apple Garamond", "Iowan Old Style", Baskerville, "Times New Roman", "Droid Serif", Times, "Source Serif Pro", serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+    --font-monospace: "paper-mono", Menlo, Consolas, Monaco, Liberation Mono, Lucida Console, monospace;
+    --font-serif-caps: "valkyrie-b-caps", "equity-b-caps";
     --font-sans-serif-caps: "concourse-3-caps";
     --small-font-size: 0.8rem;
     --line-height: 1.4;
@@ -95,6 +148,21 @@
     --inline-code-border: var(--dark-gray-color);
     --link-color: #2510a3; /*blue;*/
     --tag-border-color: #E35336;
+    --tag-hover-font-color: var(--font-color);
+}
+
+[data-theme="warm"] {
+    --background-color: #fef8ec;
+    --font-color: #000000;
+    --blockquote-color: #fff8e7;
+    --site-name-color: black; 
+    --tag-color: var(--dark-gray-color);
+    --metadata-color: var(--dark-gray-color);
+    --inline-code-background: var(--light-gray-color);
+    --inline-code-border: var(--dark-gray-color);
+    --link-color: #2510a3;
+    --tag-border-color: #636B2F; /*#02075d;*/
+    --tag-hover-font-color: #ffffff;
 }
 
 [data-theme="dark"] {
@@ -108,18 +176,23 @@
     --inline-code-border: var(--dark-gray-color);
     --link-color: #04da75; /*#87ceeb;*/
     --tag-border-color: var(--link-color);
+    --tag-hover-font-color: var(--font-color);
 }
 
 [font-theme="serif"] {
-    --body-font-size: 1.3rem;
+    --body-font-size: 1.2rem;
     --body-font: var(--font-serif);
+    --header-font: var(--font-sans-serif);
     --small-caps-font: var(--font-serif-caps);
+    --small-caps-transform: lowercase;
 }
 
 [font-theme="sans-serif"] {
     --body-font-size: 1.3rem;
     --body-font: var(--font-sans-serif);
+    --header-font: var(--font-sans-serif);
     --small-caps-font: var(--font-sans-serif-caps);
+    --small-caps-transform: lowercase;
 }
 
 body {
@@ -152,7 +225,7 @@ span.small-caps em {
 }
 
 h1, h2, h3 {
-    font-family: var(--font-sans-serif);
+    font-family: var(--header-font);
     font-weight: 600;
     font-style: normal;
 }
@@ -229,7 +302,7 @@ h3 {
 }
 
 .post-title {
-    font-family: var(--font-sans-serif);
+    font-family: var(--header-font);
     font-style: normal;
     font-weight: 600;
     margin-bottom: 0px;
@@ -372,7 +445,7 @@ nav {
     padding-top: 10px;
     margin: 0px;
     opacity: 95%;
-    font-family: var(--font-sans-serif);
+    font-family: var(--header-font);
     z-index: 9999;
 }
 
@@ -437,9 +510,15 @@ nav .menu ul li .toggles {
 code {
     font-family: var(--font-monospace);
     font-size: 0.9rem;
+    line-height: var(--line-height);
     background-color: var(--inline-code-background);
     border: solid 1px var(--inline-code-border);
     padding: 2px;
+    overflow-x: scroll;
+}
+
+pre {
+    overflow-x: scroll;
 }
 
 pre code.hljs::first-line {
@@ -447,7 +526,6 @@ pre code.hljs::first-line {
 }
 
 pre code.hljs {
-    white-space: preserve;
     margin: 0;
     padding: 0;
 }
@@ -497,7 +575,7 @@ span.tags a {
 }
 
 span.tags a:hover {
-    color: black;
+    color: var(--tag-hover-font-color);
     background-color: var(--tag-border-color);
 }
 
@@ -537,7 +615,8 @@ blockquote {
     line-height: 1.3;
     background: var(--blockquote-color);
     border-left: 5px solid var(--tag-border-color);
-    padding: 0.5rem 1rem 0.5rem 1rem;
+    padding: 0.25rem 1rem 0.25rem 1rem;
+    margin-left: 20px;
 }
 
 .quote-reference {
@@ -604,15 +683,18 @@ input[type=submit] {
 }
 
 table {
+    table-layout: fixed;
     width: 100%;
     border-collapse: collapse;
     border: 0;
     border-style: hidden;
     font-family: var(--font-monospace);
     font-size: 1rem;
+    text-overflow: ellipsis;
+    word-wrap: break-word;
 }
 
-th, td, tr {
+table th, td, tr {
     border: 1px dashed var(--font-color);
     text-align: center;
     font-weight: normal;
@@ -655,5 +737,6 @@ mjx-container {
 
 span.small-caps {
     font-family: var(--small-caps-font);
-    text-transform: lowercase;
+    text-transform: var(--small-caps-transform);
 }
+

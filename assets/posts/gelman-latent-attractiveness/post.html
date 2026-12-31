@@ -1,0 +1,556 @@
+<p>
+<span class="small-caps"><a href=https://statmodeling.stat.columbia.edu/>Andrew Gelman</a></span>
+recently posted
+a <a href=https://statmodeling.stat.columbia.edu/2026/09/14/this-is-modern-frequentist-statistics-using-fake-data-simulation-to-understand/>series</a>
+<a href=https://statmodeling.stat.columbia.edu/2026/09/28/a-nonlinear-effect-plus-measurement-error-in-x-becomes-close-to-linear-a-simulation-study/>of</a>
+<a href=https://statmodeling.stat.columbia.edu/2026/11/06/constructing-a-latent-variable-model-to-fit-measurement-data-a-stan-story/>articles</a>
+about simulating data on attractiveness
+and sex ratios.
+In
+<a href=https://statmodeling.stat.columbia.edu/2026/11/10/constructing-a-latent-variable-model-to-fit-measurement-data-a-stan-story-part-2/>this post</a>, 
+he discusses simulating data from a latent
+attractiveness dimension
+and observed, ordinal
+attractiveness ratings across time points,
+aiming to match the aggregate results reported by
+<a href=https://direct.mit.edu/rest/article-abstract/92/1/15/57803/Ugly-Criminals?redirectedFrom=fulltext>Mocan & Tekin (2010)</a>.
+Andrew was trying to estimate the latent
+scale of attractiveness as a precursor
+for other simulation work,
+so this wasn&rsquo;t
+his main focus. 
+Nonetheless, he reported
+that it was difficult to match
+the aggregate results closely,
+and this led to a few follow
+up posts.
+This is my small exploration of
+this problem.
+</p>
+
+<p>
+The details of the study aren&rsquo;t particularly important,
+other than to know attractiveness of others
+was scored
+on a 1 to 5 scale, from very unattractive
+to very attractive, and the data that concern us here
+is the total count of participants&rsquo;
+responses across
+two measurement waves, for $N = 14,654$ respondents.
+The research collapsed scores 1 and 2 into
+<i>unattractive</i>,
+scores 3 and 4 into <i>about average</i>
+and score 5 remained as <i>very attractive</i>.
+The real data are:
+</p>
+
+<table>
+	<tr>
+        <th rowspan=2><b>Wave 1</b></th>
+        <th colspan=3><b>Wave 2</b></th>
+	</tr>
+	<tr>
+		<th>Unattractive</th>
+		<th>About Average</th>
+		<th>Very Attractive</th>
+	</tr>
+	<tr>
+		<td>Unattractive</th>
+		<td>208</th>
+		<td>640</th>
+		<td>40</th>
+	</tr>
+	<tr>
+		<td>About average</th>
+		<td>501</th>
+		<td>9,879</th>
+		<td>464</th>
+	</tr>
+	<tr>
+		<td>Very Attractive</th>
+		<td>51</th>
+		<td>1,439</th>
+		<td>1,432</th>
+	</tr>
+	<caption>Observed data on attractiveness scores across two measurement waves.</caption>
+</table>
+
+<p>
+Andrew&rsquo;s general approach to
+simulating the data, using more
+formal notation to help me expand
+the model later on,
+was:
+</p>
+
+$$
+\begin{align}
+	\begin{split}
+        x_{ij} &\sim \mathrm{Poisson}\big(\sum_{N} \mathbb{I}(y_{n2}^{*} = j \mid y_{n1}^{*} = i)\big)\\
+        y_{nt}^{*} &= \text{round_and_bound}(y_{nt})\\
+        y_{nt} &\sim \mathrm{normal}(\mu_{t} + z_{n}, \sigma_{t})\\
+        z_{n} &\sim \mathrm{normal}(0, \delta)\\
+	\end{split}
+\end{align}
+$$
+
+<p>where $z_{n}$ is the
+latent attractiveness dimension
+for participant $n = 1, ..., N$,
+$y_{nt}$ is the attractiveness score reported
+by individual $n$ at time point $t = 1, 2$,
+$y_{nt}^{*}$ is the observed discrete score of attractiveness,
+and $\mathbf{X} = (x_{11}, x_{12}, ..., x_{ij})$ is a matrix
+with the total counts of score $i$ at time point $t = 1$
+and score $j$ at $t = 2$, with some assumed
+measurement error from a Poisson distribution.
+The $\text{round_and_bound}$ function is
+explained as:</p>
+
+<blockquote>
+<p>- Attractiveness at each time is then recorded as a discrete variable, rounded to the nearest integer and constrained to fall between 1 and 5: That is, if observed attractiveness is less than 1.5, it is recorded as 1, if observed attractiveness is between 1.5 and 2.5, it is recorded as 2, etc.</p>
+
+<p>– The only information easily accessible is recorded attractiveness binned into three categories: 1 or 2, 3 or 4, and 5. This summary is available for each person at both time points.</p>
+<p class="quote-reference">&mdash;<em>Gelman. <a href=https://statmodeling.stat.columbia.edu/2026/11/10/constructing-a-latent-variable-model-to-fit-measurement-data-a-stan-story-part-2/>Constructing a latent variable model&hellip;</a> (November 10, 2026)</em></p>
+</blockquote>
+
+<p>I don&rsquo;t love the $\text{round_and_bound}$
+approach because to me this task is more aptly
+set up as an ordinal modelling problem from
+the start, which would use a suitable
+cumulative distribution function to chunk
+the latent scale into ordinal scores.
+Andrew got closer to an ordinal data generating
+process later on in his post, but largely treated
+the scores as if they were metric, including using
+normal and lognormal likelihood distributions.
+As explained in 
+<a href=https://cmgoold.com/posts/ordinal-model-book-reviews>a previous post</a>,
+there are usually better ways.
+</p>
+
+<h2>A multinomial model</h2>
+
+<p>We&rsquo;ll start with a simple ordinal
+data generating process with no measurement error
+assumption.
+We&rsquo;ll also assume that the ordinal scale
+is split into 3 categories. The code below
+is general enough to use the 5 categories if
+you want, but it doesn&rsquo;t really matter.
+In this case, the aggregates are just the sum of
+respondents&rsquo; scores across measurement waves.
+</p>
+
+$$
+\begin{align}
+    \begin{split}
+        x_{ij} &= \sum_{n=1}^{N} \mathbb{1}(y_{n2} = j \mid y_{n1} = i)\\
+        y_{nt} &\sim \mathrm{categorical}(\pi_{nt}^{k})\\
+        \pi_{nt}^{k} &= F\big(\frac{\theta_{k} - \mu_{t}}{\sigma}\big) -
+            F\big(\frac{\theta_{k-1} - \mu_{t}}{\sigma}\big)\\
+    \end{split}
+\end{align}
+$$
+
+<p>
+Here&rsquo;s some Python code to simulate from
+this model, assuming $\mu = (2.5, 1.5)$
+and $\sigma = (1.5, 1)$.
+</p>
+
+<pre><code class="python">
+import numpy as np
+from scipy.stats import norm
+
+def ordered_probit_rng(
+    theta: list[float],
+    mu: float,
+    sigma: float,
+    rng: np.random.Generator | None = None,
+    n: int | None = None,
+) -> tuple[list[float], list[int]]:
+    if rng is None:
+        rng = np.random.default_rng()
+    K = len(theta) + 1
+    thetab = np.array([-np.inf] + [*theta] + [np.inf])
+    pi = (
+        norm.cdf((thetab[1:] - mu) / sigma) - 
+        norm.cdf((thetab[:-1] - mu) / sigma)
+    )
+    if n is None:
+        sims = rng.choice(range(1, K + 1, 1), p=pi)
+    else:
+        sims = rng.choice(range(1, K + 1, 1), size=n, p=pi)
+    return pi, sims
+
+rng = np.random.default_rng(1234)
+N = 14_654
+T = 2
+K = 3
+J = K - 1
+L = 1.5
+U = K - 0.5
+t = np.array([i for i in range(T) for _ in range(N)])
+mu = np.array([2.5, 1.5])
+sigma = np.array([1.5, 1])
+theta = np.arange(L, U + 1)
+eta = mu[t]
+pi, y = zip(
+    *[
+        ordered_probit_rng(theta, m, s, rng) 
+        for m, s 
+        in zip(mu[t], sigma[t])
+    ]
+)
+
+t1 = np.array(y)[:N]
+t2 = np.array(y)[N:]
+
+X = np.zeros(shape=(K, K))
+for i in range(K):
+    for j in range(K):
+        X[i, j] = sum(
+            (t1 == (i + 1)) * 
+            (t2 == (j + 1))
+        )
+</code></pre>
+
+<p>The distribution of ordinal scores at time points 1 and 2
+are shown in the figure below.</p>
+
+<picture>
+    <img src="/posts/gelman-latent-attractiveness/static/simulation-example-y-light.png">
+    <figcaption>
+        Simulated marginal distributions of ordinal scores.
+    </figcaption>
+</picture>
+
+<p>
+The data we have access to are aggregates,
+of course, so we don&rsquo;t know $y$. 
+We could try to impute $y$, or marginalise
+over the missing discreteness, but that&rsquo;s quite
+a tedious task for $>$ 14k respondents,
+and probably won&rsquo;t tell us much.
+Here is the distribution
+of aggregate joint counts, as in the table from the real study.
+</p>
+
+<picture>
+    <img src="/posts/gelman-latent-attractiveness/static/simulation-example-joint-light.png">
+    <figcaption>
+        Simulated joint distribution of ordinal scores across
+        measurement waves.
+    </figcaption>
+</picture>
+
+<p>These counts sum to $N = 14,654$,
+so rather than treat these as Poisson variables,
+I think it makes most sense to treat them as
+a single draw from a multinomial distribution
+with a vector of $Q = K^2$ probabilities 
+$\mathrm{vec}(\phi) = (\phi_{q(11)}, ..., \phi_{q(ij)})$,
+for $q(ij) = 1, ..., Q$, and
+where $q(ij)$ means the probability
+an individual records an attractiveness
+score of $i$ at $t=1$ and $j$ at $t=2$.
+I&rsquo;m assuming that $\phi_{ij}$
+can be calculated as $\pi_{1}^{i} \pi_{2}^{j}$.
+This is a common example of multinomial modelling,
+for instance in tracking 
+<a href=https://en.wikipedia.org/wiki/Multinomial_distribution#Statistical_inference#Confidence%20intervals%20for%20the%20difference%20in%20matched-pairs%20binary%20data%20(using%20multinomial%20with%20k=4)>test results through time</a>.
+This model can be written as follows:
+</p>
+
+$$
+\begin{align}
+\begin{split}
+    \mathbf{X} &\sim \mathrm{multinomial}(\mathrm{vec}(\phi))\\
+    \phi_{ij} &= \pi_{1}^{i} \pi_{2}^{j}\\
+    \pi_{t}^{k} &= F\big(\frac{\theta_{k} - \mu_{t}}{\sigma_{t}}\big) -
+        F\big(\frac{\theta_{k-1} - \mu_{t}}{\sigma_{t}}\big)\\
+    \mu_t &\sim \mathrm{normal}(0, 10)\\
+    \sigma_{t} &\sim \mathrm{normal}^{+}(0, 5)\\
+\end{split}
+\end{align}
+$$
+
+<p>Here&rsquo;s the Stan code for this simple multinomial
+model.</p>
+
+<pre><code class="stan">
+functions {
+    vector ordered_probit_probs(real mu, real sigma, vector theta) {
+        int J = size(theta);
+        int K = J + 1;
+        vector[K] pi;
+        pi[1] = Phi_approx( (theta[1] - mu) / sigma);
+        pi[K] = 1 - Phi_approx( (theta[J] - mu) / sigma);
+        pi[2:J] = (
+            Phi_approx( (theta[2:J] - mu) / sigma ) -
+            Phi_approx( (theta[1:J-1] - mu) / sigma )
+        );
+        return pi;
+    }
+}
+
+data {
+    int<lower=0> N;
+    int<lower=0> T;
+    real L;
+    real<lower=L> U;
+    int<lower=2> K;
+    array[K, K] int x;
+    int<lower=0, upper=1> learn;
+}
+
+transformed data {
+    int<lower=1> J = K - 1;
+    int<lower=1> Q = K * K;
+}
+
+parameters {
+    simplex[J - 1] theta_star;
+    vector[T] mu;
+    vector<lower=0>[T] sigma;
+}
+
+transformed parameters {
+    matrix[T, K] pi;
+    array[K, K] real phi;
+    ordered[J] theta;
+    theta[1] = L;
+    theta[2:J] = L + (U - L) * cumulative_sum(theta_star);
+    real lp;
+    
+    for(t in 1:T) 
+        pi[t] = ordered_probit_probs(mu[t], sigma[t], theta)';
+
+    for(i in 1:K) {
+        for(j in 1:K) {
+            phi[i, j] = pi[1, i] * pi[2, j]; 
+        }
+    }
+
+    lp = multinomial_lpmf(
+        to_array_1d(x) | 
+        to_vector(to_array_1d(phi))
+    );
+}
+
+model {
+    mu ~ normal(0, 10);
+    sigma ~ normal(0, 5);
+    if(learn) target += lp;
+}
+
+generated quantities {
+    array[Q] int x_tilde_vec;
+    x_tilde_vec = multinomial_rng(
+        to_vector(to_array_1d(phi)), 
+        N
+    );
+}
+</code></pre>
+
+<p>Fitting this model to the data
+shows an generally accurate recovery of both
+the generating $\mu$ and $\sigma$ vectors,
+as well as the joint counts of responses.
+Here are the $\mu$ and $\sigma$
+vectors against their true values.</p> 
+
+<picture>
+    <img src="/posts/gelman-latent-attractiveness/static/simulation-example-parameters-light.png">
+    <figcaption>
+        Posterior distributions of $\mu$ and $\sigma$
+        across wave 1 and wave 2 responses on
+        simulated data.
+    </figcaption>
+</picture>
+
+<p>Notice that $\sigma_{2}$&rsquo;s posterior is a little
+high.</p>
+
+<p>For completeness, here&rsquo;s the posterior predictive distribution
+of $\mathbf{X}$, called $\mathbf{\tilde{X}}$:
+</p>
+
+<picture>
+    <img src="/posts/gelman-latent-attractiveness/static/simulation-example-light.png">
+    <figcaption>
+        Posterior distribution of the count
+        of wave 1 and wave 2 responses on
+        simulated data.
+    </figcaption>
+</picture>
+
+<p>Conducting one simulation is fine,
+but we really should conduct
+<a href=https://mc-stan.org/docs/stan-users-guide/simulation-based-calibration.html>simulation-based calibration</a>,
+where we simulate $M$ datasets from the 
+prior distribution, fit the same model
+to each simulated dataset, and then
+compare the rank statistics of each parameter.
+The rank statistic is just the quantile
+of the true, simulated parameter value
+on the posterior distribution,
+and the ranks should be uniform.
+Here are the histograms of the ranks
+for $\mu$ and $\sigma$ vectors across 1000
+datasets.
+</p>
+
+<picture>
+    <img src="/posts/gelman-latent-attractiveness/static/sbc-ranks-light.png">
+    <figcaption>
+        Simulation-based calibration rank statistics for $\mu$ and $\sigma$. 
+    </figcaption>
+</picture>
+
+<p>Everything looks pretty good,
+although there are cases where
+the $\sigma$ parameters are
+low and the model overestimates
+their values, causing a right-skew
+in their histograms.
+Small $\sigma$ parameters
+indicate low variance of the latent
+scales, and the joint counts
+could contain zeros.
+</p>
+
+<h2>The multinomial model on the real data</h2>
+<p>How well does the multinomial model recover the real
+data?
+Not particularly well, it turns out.
+Here are the posterior
+predictive distributions
+of $\mathbf{X}$ again, $\mathbf{\tilde{X}}$.
+</p>
+
+<picture>
+    <img src="/posts/gelman-latent-attractiveness/static/fit-counts-light.png">
+    <figcaption>
+        Posterior distribution of the count
+        of wave 1 and wave 2 responses on
+        the real data.
+    </figcaption>
+</picture>
+
+<p>The long story short here
+is that the data generating process
+is not flexible enough to account
+for the real pattern of responses.
+The $\mu$ and $\sigma$ parameters
+converge with high uncertainty
+on parameters that are unable
+to reproduce the data,
+and the log joint probability,
+$\log p(\mathbf{X}, \mu, \sigma)$
+(<code>lp</code> in the Stan code),
+indicates poor in-sample
+fit with a mean of -1825!
+</p>
+
+<picture>
+    <img src="/posts/gelman-latent-attractiveness/static/fit-parameters-light.png">
+    <figcaption>
+        Posterior distribution of the count
+        of wave 1 and wave 2 responses on
+        the real data.
+    </figcaption>
+</picture>
+
+<p>Convergence looks fine for this model.
+Here is a pairwise comparison plot of the $\mu$
+and $\sigma$ parameters, with trace plots
+on the diagonals.
+</p>
+
+<picture>
+    <img src="/posts/gelman-latent-attractiveness/static/fit-parameters-trace-light.png">
+    <figcaption>
+        Trace and scatter pairwise comparison plots
+        of the $\mu$ and $\sigma$ parameters
+        learned from the real data.
+    </figcaption>
+</picture>
+
+
+
+<h2>Adding measurement error</h2>
+
+<p>If we add additional noise
+to this model, we can do a lot better.
+Assume that $\mathrm{vec}(\phi^{*})$
+is a noisy approximation to the true
+joint probabilities $\mathrm{vec}(\phi)$,
+modelled from a dirichlet distribution
+with $Q$ concentration
+parameters $\alpha = \kappa \phi$.
+</p>
+
+<p>Using this model recovers
+the real data quite accurately,
+and the log joint probability
+is -34, much better than
+-1825.</p>
+
+<picture>
+    <img src="/posts/gelman-latent-attractiveness/static/fit-error-counts-light.png">
+    <figcaption>
+        Posterior distribution of the count
+        of wave 1 and wave 2 responses on
+        the real data.
+    </figcaption>
+</picture>
+
+<p>But, hold on. Let&rsquo;s look at the parameter
+estimates for $\mu$ and $\sigma$.</p>
+
+<picture>
+    <img src="/posts/gelman-latent-attractiveness/static/fit-error-parameters-light.png">
+    <figcaption>
+        Posterior distribution of $\mu$ and
+        $\sigma$ parameters
+        learned from the real data
+        using the measurement error model.
+    </figcaption>
+</picture>
+
+<p>Ouch, they are incredibly uncertain,
+enough that they should give us pause
+as to whether this model is identified
+at all. Indeed, the $\phi$ and $\phi^{*}$
+estimates show that the measurement
+error assumption is doing a lot of
+heavy lifting in this model.
+The top row in the chart below
+shows the $\phi$ vector, while the bottom row shows
+$\phi^{*}$.
+</p>
+
+<picture>
+    <img src="/posts/gelman-latent-attractiveness/static/fit-error-phis-light.png">
+    <figcaption>
+        Posterior distributions of $\phi$
+        and $\phi^{*}$ vectors.
+    </figcaption>
+</picture>
+
+<p>The $\phi^*$ vector parameters
+learn from the data, but the
+$\phi$ parameters are much wider.
+</p>
+
+<p>This is just a hard, largely
+under-determined problem. Fitting
+a model to an aggregate dataset of 9 data 
+points isn&rsquo;t ideal.
+Looking at Andrew Gelman&rsquo;s results
+using measurement error, the observational
+error is also pretty large, so perhaps
+his results suffer from the same issue.
+</p>

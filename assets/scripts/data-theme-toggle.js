@@ -1,18 +1,22 @@
 function getSystemTheme(localTheme, systemSettingDark) {
     if (localTheme) return localTheme;
-    return systemSettingDark.matches ? "dark": "light";
+    return systemSettingDark.matches ? "dark" : "light";
 }
 
-function updateButton({ buttonElement, isDark }) {
+function updateButton({ buttonElement, theme }) {
     const sun = buttonElement.querySelector("#sun");
     const moon = buttonElement.querySelector("#moon");
+    const warm = buttonElement.querySelector("#warm");
 
-    sun.classList.toggle("hidden", !isDark);
-    moon.classList.toggle("hidden", isDark);
+    sun.classList.toggle("hidden", theme != "light");
+    moon.classList.toggle("hidden", theme != "dark");
+    warm.classList.toggle("hidden", theme != "warm");
 
     buttonElement.setAttribute(
         "aria-label", 
-        isDark ? "Toggle light mode" : "Toggle dark mode"
+        theme == "dark" ? "Toggle light mode" :
+        theme == "light" ? "Toggle warm mode" :
+        "Toggle light mode"
     );
 }
 
@@ -23,7 +27,8 @@ function updateThemeOnHtmlElement({ theme }) {
 function updatePictureElements(theme) {
     document.querySelectorAll("picture img").forEach(img => {
         const basePath = img.getAttribute("src").replace(/-(light|dark)\.png$/, "");
-        img.src = `${basePath}-${theme}.png`;
+        const pictureTheme = theme == "dark" ? "dark" : "light";
+        img.src = `${basePath}-${pictureTheme}.png`;
     });
 }
 
@@ -44,16 +49,16 @@ const systemSettingDark = window.matchMedia("(prefers-color-scheme: dark)");
 
 let currentTheme = getSystemTheme(localTheme, systemSettingDark);
 
-updateButton({ buttonElement: button, isDark: currentTheme == "dark" });
+updateButton({ buttonElement: button, theme: currentTheme });
 updateThemeOnHtmlElement({ theme: currentTheme });
 updatePictureElements(currentTheme);
 updateCodeTheme(currentTheme);
 
 button.addEventListener("click", (event) => {
-    const newTheme = currentTheme == "dark" ? "light" : "dark";
+    const newTheme = currentTheme == "dark" ? "light" : currentTheme == "light" ? "warm" : "dark";
 
     localStorage.setItem("theme", newTheme);
-    updateButton({ buttonElement: button, isDark: newTheme == "dark" });
+    updateButton({ buttonElement: button, theme: newTheme });
     updateThemeOnHtmlElement({ theme: newTheme });
     updatePictureElements(newTheme);
     updateCodeTheme(newTheme);
